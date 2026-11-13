@@ -129,21 +129,18 @@ class HumanoidAMP(Humanoid):
             self._build_amp_obs_demo_buf(num_samples)
         else:
             assert(self._amp_obs_demo_buf.shape[0] == num_samples)
+        motion_ids = self._motion_lib.sample_motions(num_samples, group_to_motion_ids = self.group2motion_clip, new_weights= reweighting)
         if self.clip2group_mapping_path is None:
-            motion_ids = self._motion_lib.sample_motions(num_samples,  group_to_motion_ids = self.group2motion_clip, new_weights= reweighting)
+            labels = motion_ids
         else:
-            motion_ids_clip = self._motion_lib.sample_motions(num_samples, group_to_motion_ids = self.group2motion_clip, new_weights= reweighting)
-            motion_clip_id = []
-            for motion_id_clip in motion_ids_clip:
-                file_name = Path(self._motion_lib._motion_files[motion_id_clip]).name
-                group_id, group_name = self.clip2group_mapping[file_name]
-                motion_clip_id.append(group_id)
-            motion_ids = torch.tensor(motion_clip_id, dtype=torch.long).cuda()
+            # demos come from the sampled clips; the clip's group is only the label
+            group_ids = [self.clip2group_mapping[Path(self._motion_lib._motion_files[m]).name][0] for m in motion_ids.tolist()]
+            labels = torch.tensor(group_ids, dtype=torch.long, device=self.device)
 
         truncate_time = self.dt * (self._num_amp_obs_steps - 1)
         motion_times0 = self._motion_lib.sample_time(motion_ids, truncate_time=truncate_time)
         motion_times0 += truncate_time
-        amp_obs_demo = self.build_amp_obs_demo(motion_ids, motion_times0)
+        amp_obs_demo = self.build_amp_obs_demo(motion_ids, motion_times0, labels)
         self._amp_obs_demo_buf[:] = amp_obs_demo.view(self._amp_obs_demo_buf.shape)
         # print(amp_obs_demo.view(self._amp_obs_demo_buf.shape))
         # print(amp_obs_demo.view(self._amp_obs_demo_buf.shape).shape)
@@ -153,10 +150,13 @@ class HumanoidAMP(Humanoid):
         amp_obs_demo_flat = self._amp_obs_demo_buf.view(-1, self.get_num_amp_obs())
         return amp_obs_demo_flat
 
-    def build_amp_obs_demo(self, motion_ids, motion_times0):
+    def build_amp_obs_demo(self, motion_ids, motion_times0, labels=None):
 
         # this is to generate the reference motion dataset.
         dt = self.dt
+        if labels is None:
+            labels = motion_ids
+        labels = torch.tile(labels.unsqueeze(-1), [1, self._num_amp_obs_steps]).view(-1, 1)
 
         motion_ids = torch.tile(motion_ids.unsqueeze(-1), [1, self._num_amp_obs_steps])
         motion_times = motion_times0.unsqueeze(-1)
@@ -174,8 +174,7 @@ class HumanoidAMP(Humanoid):
                                               dof_pos, dof_vel, key_pos,
                                               self._local_root_obs, self._root_height_obs,
                                               self._dof_obs_size, self._dof_offsets)
-        motion_ids = motion_ids.view(motion_ids.shape[0],1)
-        amp_obs_demo = torch.cat((amp_obs_demo, motion_ids), dim=1)
+        amp_obs_demo = torch.cat((amp_obs_demo, labels), dim=1)
         # print(amp_obs_demo.shape)
         # input("22")
         return amp_obs_demo

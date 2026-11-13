@@ -280,6 +280,7 @@ def main():
     cfg_train['params']['config']['if_update_skill_label'] = args.if_update_skill_label
     cfg_train['params']['config']['skill_label_step'] = args.skill_label_step
     cfg_train['params']['config']['clip2group_mapping'] = args.clip2group_mapping
+    cfg_train['params']['config']['fss_alpha'] = args.alpha
     cfg_train['params']['config']['user_control'] = args.user_control
 
     # LLC-specific parameters for HRL training

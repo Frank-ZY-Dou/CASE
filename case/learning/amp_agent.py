@@ -53,6 +53,7 @@ class AMPAgent(common_agent.CommonAgent):
         self.obs_steps = config["obs_steps"]
         self.label_length = config["label_length"]
         self.nlabels = config["nlabels"]
+        self.fss_alpha = config.get("fss_alpha", 0.1)
 
 
 
@@ -252,7 +253,7 @@ class AMPAgent(common_agent.CommonAgent):
             sigma = torch.ones_like(score_buffer) / self.nlabels
 
         # Exponential moving average update: w_c = (1-λ)*w_c + λ*σ(score_c)
-        forget_rate = 0.1
+        forget_rate = self.fss_alpha
         self.sampling_weight_buffer = (1 - forget_rate) * self.sampling_weight_buffer + forget_rate * sigma
 
         reweights = self.sampling_weight_buffer
@@ -682,7 +683,7 @@ class AMPAgent(common_agent.CommonAgent):
             label_c = amp_obs_with_c[:,:,0,-1]
             disc_logits = self._eval_disc(amp_obs)
             prob = 1 / (1 + torch.exp(-disc_logits))
-            for_resampling_prob = 1-prob.clone().detach()
+            for_resampling_prob = prob.clone().detach()  # b_c in Eq. 4: probability of being real
             label_c =label_c.clone().detach()
 
             disc_r = -torch.log(torch.maximum(1 - prob, torch.tensor(0.0001, device=self.ppo_device)))

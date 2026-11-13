@@ -142,7 +142,7 @@ class MotionLib():
             motion_ids = torch.multinomial(self._motion_weights, num_samples=n, replacement=True)
         else:
             if group_to_motion_ids is None:
-                self._motion_weights = (1 - self.alpha) * self._motion_weights + self.alpha * new_weights
+                self._motion_weights = new_weights / new_weights.sum()
                 self._motion_weights /= self._motion_weights.sum()
                 self._motion_weights = torch.where(self._motion_weights < 0.01 * self.avg_bar, 0.01 * self.avg_bar,
                                                    self._motion_weights)
@@ -158,7 +158,7 @@ class MotionLib():
                     avg_weight = group_weight / num_motions  # 均分权重
                     motion_tensor[motion_ids] = avg_weight
                 new_weights = motion_tensor
-                self._motion_weights = (1 - self.alpha) * self._motion_weights + self.alpha * new_weights
+                self._motion_weights = new_weights / new_weights.sum()
                 self._motion_weights /= self._motion_weights.sum()
                 self._motion_weights = torch.where(self._motion_weights < 0.01 * self.avg_bar, 0.01 * self.avg_bar,
                                                    self._motion_weights)
