@@ -11,6 +11,10 @@ Official implementation of the SIGGRAPH Asia 2023 paper:
 
 ![Teaser](assets/fig_teasar.png)
 
+![Skills](assets/case_skills.gif)
+
+Reference motions (left) and C·ASE controlled by the corresponding skill labels (right).
+
 ## Abstract
 
 We present C·ASE, an efficient and effective framework that learns Conditional Adversarial Skill Embeddings for physics-based characters. Our physically simulated character acquires a diverse repertoire of skills while maintaining direct control over which skill to perform. C·ASE partitions heterogeneous motion data into distinct subsets of homogeneous samples, enabling a low-level conditional model to learn skill-specific behavior distributions. This skill-conditioned imitation learning provides explicit control over the character's skills after training. Our training pipeline incorporates Focal Skill Sampling, Skeletal Residual Forces, and Element-wise Feature Masking to balance skills of varying complexity, compensate for dynamics mismatch when mastering agile motions, and capture more generalizable behavior characteristics, respectively.
