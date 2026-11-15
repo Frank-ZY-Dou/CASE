@@ -28,6 +28,7 @@ class RunningMeanStd(nn.Module):
         self.register_buffer("running_mean", torch.zeros(in_size, dtype = torch.float64))
         self.register_buffer("running_var", torch.ones(in_size, dtype = torch.float64))
         self.register_buffer("count", torch.ones((), dtype = torch.float64))
+        self.gather_moments = None # multi_gpu: returns every rank's batch moments
 
     def _update_mean_var_count_from_moments(self, mean, var, count, batch_mean, batch_var, batch_count):
         delta = batch_mean - mean
@@ -45,8 +46,10 @@ class RunningMeanStd(nn.Module):
         if self.training:
             mean = input.mean(self.axis) # along channel axis
             var = input.var(self.axis)
-            self.running_mean, self.running_var, self.count = self._update_mean_var_count_from_moments(self.running_mean, self.running_var, self.count, 
-                                                    mean, var, input.size()[0] )
+            moments = [(mean, var)] if self.gather_moments is None else self.gather_moments(mean, var)
+            for mean, var in moments:
+                self.running_mean, self.running_var, self.count = self._update_mean_var_count_from_moments(self.running_mean, self.running_var, self.count, 
+                                                        mean, var, input.size()[0] )
 
         # change shape
         if self.per_channel:

@@ -67,8 +67,12 @@ class A2CBase:
         self.rank_size = 1
         self.curr_frames = 0
         if self.multi_gpu:
-            from rl_games.distributed.hvd_wrapper import HorovodWrapper
-            self.hvd = HorovodWrapper()
+            if config.get('multi_gpu_backend') == 'torch':
+                from rl_games.distributed.torch_wrapper import TorchWrapper
+                self.hvd = TorchWrapper()
+            else:
+                from rl_games.distributed.hvd_wrapper import HorovodWrapper
+                self.hvd = HorovodWrapper()
             self.config = self.hvd.update_algo_config(config)
             self.rank = self.hvd.rank
             self.rank_size  = self.hvd.rank_size
@@ -191,10 +195,11 @@ class A2CBase:
         self.nn_dir = os.path.join(self.experiment_dir, 'nn')
         self.summaries_dir = os.path.join(self.experiment_dir, 'summaries')
 
-        os.makedirs(self.train_dir, exist_ok=True)
-        os.makedirs(self.experiment_dir, exist_ok=True)
-        os.makedirs(self.nn_dir, exist_ok=True)
-        os.makedirs(self.summaries_dir, exist_ok=True)
+        if self.rank == 0:
+            os.makedirs(self.train_dir, exist_ok=True)
+            os.makedirs(self.experiment_dir, exist_ok=True)
+            os.makedirs(self.nn_dir, exist_ok=True)
+            os.makedirs(self.summaries_dir, exist_ok=True)
 
         self.entropy_coef = self.config['entropy_coef']
 
@@ -268,7 +273,7 @@ class A2CBase:
 
     def update_lr(self, lr):
         if self.multi_gpu:
-            lr_tensor = torch.tensor([lr])
+            lr_tensor = torch.tensor([lr], dtype=torch.float64)
             self.hvd.broadcast_value(lr_tensor, 'learning_rate')
             lr = lr_tensor.item()
 

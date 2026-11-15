@@ -204,6 +204,9 @@ def get_args(benchmark=False):
             "help": "Force display off at all times"},
         {"name": "--horovod", "action": "store_true", "default": False,
             "help": "Use horovod for multi-gpu training, have effect only with rl_games RL library"},
+        {"name": "--multi_gpu", "action": "store_true", "default": False,
+            "help": "Train on all visible GPUs (CUDA_VISIBLE_DEVICES): one process and simulation per GPU, gradients averaged at every update. "
+                    "Settings are per GPU and nothing is rescaled: N GPUs give N times the samples per update and per epoch"},
         {"name": "--task", "type": str, "default": "Humanoid",
             "help": "Can be BallBalance, Cartpole, CartpoleYUp, Ant, Humanoid, Anymal, FrankaCabinet, Quadcopter, ShadowHand, Ingenuity"},
         {"name": "--task_type", "type": str,

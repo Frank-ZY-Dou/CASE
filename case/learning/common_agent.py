@@ -134,7 +134,8 @@ class CommonAgent(a2c_continuous.A2CAgent):
         self._init_train()
 
         # Log C·ASE feature configuration
-        self._log_case_features()
+        if self.rank == 0:
+            self._log_case_features()
 
         while True:
             epoch_num = self.update_epoch()
@@ -200,6 +201,8 @@ class CommonAgent(a2c_continuous.A2CAgent):
                     return self.last_mean_rewards, epoch_num
 
                 update_time = 0
+            elif epoch_num > self.max_epochs:
+                return self.last_mean_rewards, epoch_num
         return
 
     def set_full_state_weights(self, weights):

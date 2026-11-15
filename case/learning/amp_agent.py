@@ -245,6 +245,13 @@ class AMPAgent(common_agent.CommonAgent):
             if len(id) != 0:
                 score_buffer[i] = for_resampling_prob[id].mean()
 
+        if self.multi_gpu:
+            # scores over all ranks' samples: the ranks' means weighted by their sample counts
+            count = torch.bincount(label_c, minlength=self.nlabels)[:self.nlabels].float()
+            mean_count = self.hvd.average_value(count, 'fss_count')
+            weight = torch.where(mean_count > 0, count / mean_count, torch.zeros_like(count))
+            score_buffer = self.hvd.average_value(score_buffer * weight, 'fss_score')
+
         # Focal sampling: σ(score_c) = 1 - score_c / Σ(score_c)
         score_sum = score_buffer.sum()
         if score_sum > 0:

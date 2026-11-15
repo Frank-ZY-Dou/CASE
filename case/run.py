@@ -26,7 +26,13 @@
 # OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
+import ctypes
 import os
+import signal
+import socket
+import subprocess
+import sys
+import time
 
 from utils.config import set_np_formatting, set_seed, get_args, parse_sim_params, load_cfg
 from utils.parse_task import parse_task
@@ -64,7 +70,7 @@ cfg = None
 cfg_train = None
 
 def create_rlgpu_env(**kwargs):
-    use_horovod = cfg_train['params']['config'].get('multi_gpu', False)
+    use_horovod = cfg_train['params']['config'].get('multi_gpu', False) and not args.multi_gpu
     if use_horovod:
         import horovod.torch as hvd
 
@@ -212,6 +218,51 @@ def build_alg_runner(algo_observer):
 
     return runner
 
+def launch_ranks():
+    # --multi_gpu: runs this command once per visible GPU, each process (rank) seeing its GPU alone, until all have ended;
+    # a rank that fails, or a signal to this process, ends all of them
+    devices = os.environ.get('CUDA_VISIBLE_DEVICES')
+    devices = devices.split(',') if devices else [str(i) for i in range(torch.cuda.device_count())]
+    if not devices:
+        raise RuntimeError('--multi_gpu: no visible GPU')
+
+    with socket.socket() as s:
+        s.bind(('127.0.0.1', 0))
+        port = s.getsockname()[1]
+    libc = ctypes.CDLL('libc.so.6')
+
+    procs = []
+    for rank, device in enumerate(devices):
+        env = dict(os.environ, CUDA_VISIBLE_DEVICES=device, RANK=str(rank), WORLD_SIZE=str(len(devices)),
+                   MASTER_ADDR='127.0.0.1', MASTER_PORT=str(port), PYTHONUNBUFFERED='1')
+        # only rank 0 prints; PR_SET_PDEATHSIG ends a rank whose launcher is gone
+        procs.append(subprocess.Popen([sys.executable] + sys.argv, env=env, stdout=None if rank == 0 else subprocess.DEVNULL,
+                                      preexec_fn=lambda: libc.prctl(1, signal.SIGTERM)))
+
+    def stop(signum, frame):
+        sys.exit(128 + signum)
+    signal.signal(signal.SIGINT, stop)
+    signal.signal(signal.SIGTERM, stop)
+
+    try:
+        while True:
+            codes = [proc.poll() for proc in procs]
+            if any(codes) or None not in codes:
+                code = next((c for c in codes if c), 0)
+                break
+            time.sleep(1)
+    finally:
+        for proc in procs:
+            if proc.poll() is None:
+                proc.terminate()
+        for proc in procs:
+            try:
+                proc.wait(timeout=30)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+
+    return 128 - code if code < 0 else code
+
 def main():
     global args
     global cfg
@@ -221,7 +272,20 @@ def main():
     args = get_args()
     cfg, cfg_train, logdir = load_cfg(args)
 
-    cfg_train['params']['seed'] = set_seed(cfg_train['params'].get("seed", -1), cfg_train['params'].get("torch_deterministic", False))
+    seed = cfg_train['params'].get("seed", -1)
+    if args.multi_gpu:
+        if args.horovod or not args.train or cfg_train['params']['algo']['name'] not in ('ase', 'case'):
+            raise ValueError('--multi_gpu supports training the low-level controller only (algo case or ase), without --horovod')
+        if 'RANK' not in os.environ:
+            sys.exit(launch_ranks())
+
+        # each rank has its own seed
+        if seed != -1:
+            seed += int(os.environ['RANK'])
+        cfg_train['params']['config']['multi_gpu'] = True
+        cfg_train['params']['config']['multi_gpu_backend'] = 'torch'
+
+    cfg_train['params']['seed'] = set_seed(seed, cfg_train['params'].get("torch_deterministic", False))
 
     if args.horovod:
         cfg_train['params']['config']['multi_gpu'] = args.horovod
@@ -312,6 +376,11 @@ def main():
     runner.load(cfg_train)
     runner.reset()
     runner.run(vargs)
+
+    if args.multi_gpu:
+        # the ranks leave together, after rank 0 has written the last checkpoint
+        torch.distributed.barrier()
+        torch.distributed.destroy_process_group()
 
     return
 
