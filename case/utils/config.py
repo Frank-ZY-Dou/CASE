@@ -233,6 +233,8 @@ def get_args(benchmark=False):
             "help": "Set number of simulation steps per 1 PPO iteration. Supported only by rl_games. If not -1 overrides the config settings."},
         {"name": "--minibatch_size", "type": int, "default": -1,
             "help": "Set batch size for PPO optimization step. Supported only by rl_games. If not -1 overrides the config settings."},
+        {"name": "--amp_minibatch_size", "type": int, "default": -1,
+            "help": "Set the discriminator's batch size for PPO optimization step. If not -1 overrides the config settings."},
         {"name": "--randomize", "action": "store_true", "default": False,
             "help": "Apply physics domain randomization"},
         {"name": "--torch_deterministic", "action": "store_true", "default": False,

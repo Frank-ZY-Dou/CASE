@@ -295,6 +295,9 @@ def main():
 
     if args.minibatch_size != -1:
         cfg_train['params']['config']['minibatch_size'] = args.minibatch_size
+
+    if args.amp_minibatch_size != -1:
+        cfg_train['params']['config']['amp_minibatch_size'] = args.amp_minibatch_size
         
     if args.motion_file:
         cfg['env']['motion_file'] = args.motion_file

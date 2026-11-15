@@ -80,7 +80,7 @@ The 14-skill variant groups similar motions into semantic categories (e.g., comb
 bash train_87_multi_gpu.sh
 ```
 
-`--multi_gpu` runs one process and one simulation on each GPU listed in `CUDA_VISIBLE_DEVICES` (PyTorch only, no further package). All processes hold the same networks: the gradients are averaged over the GPUs at every update, and the normalizer statistics and the FSS scores are taken over all GPUs' samples. The arguments stay per GPU and nothing is rescaled: with N GPUs an update uses N times the samples at the same learning rate, and an epoch holds N times the samples (`--start_focal_epoch`, `--save_frequency` and `--max_iterations` count epochs). Supported for the low-level controller.
+`--multi_gpu` runs one process and one simulation on each GPU listed in `CUDA_VISIBLE_DEVICES` (PyTorch only, no further package). All processes hold the same networks: the gradients are averaged over the GPUs at every update, and the normalizer statistics and the FSS scores are taken over all GPUs' samples. The arguments stay per GPU and nothing is rescaled: with N GPUs an epoch holds N times the samples (`--start_focal_epoch`, `--save_frequency` and `--max_iterations` count epochs) and an update uses N times the samples at the same learning rate. To keep the samples per update of one GPU, divide `--minibatch_size` and `--amp_minibatch_size` by N, as `train_87_multi_gpu.sh` does for four GPUs. Supported for the low-level controller.
 
 ### Training the High-Level Controller (HRL)
 
